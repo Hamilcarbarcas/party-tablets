@@ -9,7 +9,7 @@
  * Seeing: the acting token's own vision source when this client has one (a party-screens display keeps
  * one per party token), run through that token's detection modes the way core's testVisibility does for
  * every source; otherwise a wall line-of-sight test from its center. The handler's own view (a GM sees
- * everything) is never used.
+ * everything) is never used. Only tokens on, or visible from, the acting token's floor are listed.
  */
 
 import { MODULE_ID } from "./const.mjs";
@@ -34,25 +34,33 @@ async function targetFacts({ userId, sceneId, tokenId } = {}) {
   if (!from || !user || !from.actor?.testUserPermission(user, "OWNER")) return { error: "token" };
 
   const coverApi = game.modules.get("pf1-cover-and-sight")?.active ? game.modules.get("pf1-cover-and-sight").api?.cover : null;
+  const level = canvas.scene.levels.get(from.document.level) ?? canvas.level;
   const facts = [];
   for (const token of canvas.tokens.placeables) {
     if (token === from || token.isPreview || token.document.hidden || !token.actor) continue;
-    if (!canSee(from, token)) continue;
+    if (!token.document.includedInLevel(level)) continue;
+    if (!canSee(from, token, level)) continue;
     facts.push({ id: token.id, distance: distanceBetween(from, token), ...coverFacts(coverApi, from, token) });
   }
   return { sceneId, tokenId, facts, ms: Math.round(performance.now() - started) };
 }
 
-/** Whether `from` sees `target`: its own vision source through its detection modes, else line of sight. */
-function canSee(from, target) {
+/**
+ * Whether `from` sees `target`: its own vision source through its detection modes, else line of sight.
+ * As in core's own test, blindness stops basic sight and light perception only, so a blinded creature
+ * still lists what its tremorsense or blindsense finds.
+ */
+function canSee(from, target, level) {
   const source = from.vision;
   const tolerance = Math.min(target.w, target.h) / 4;
   if (source?.active) {
-    if (source.isBlinded) return false;
-    const config = canvas.visibility._createVisibilityTestConfig(target.center, { tolerance, object: target });
+    const config = canvas.visibility._createVisibilityTestConfig([target.center], { tolerance, object: target });
     const modes = CONFIG.Canvas.detectionModes;
-    // Basic sight and light perception are among the token's modes, as in core.
-    return from.document.detectionModes.some((mode) => modes[mode.id]?.testVisibility(source, mode, config) === true);
+    for (const [id, mode] of Object.entries(from.document.detectionModes)) {
+      if (source.isBlinded && ((id === "basicSight") || (id === "lightPerception"))) continue;
+      if (modes[id]?.testVisibility(source, mode, config) === true) return true;
+    }
+    return false;
   }
   // No vision source on this client: walls only, to the center and the corners pulled in a little.
   const backend = CONFIG.Canvas.polygonBackends.sight;
@@ -65,7 +73,7 @@ function canSee(from, target) {
     { x: x + inset, y: y + inset }, { x: x + w - inset, y: y + inset },
     { x: x + inset, y: y + h - inset }, { x: x + w - inset, y: y + h - inset },
   ];
-  return points.some((p) => !backend.testCollision(origin, { ...p, elevation: target.document.elevation }, { type: "sight", mode: "any" }));
+  return points.some((p) => !backend.testCollision(origin, { ...p, elevation: target.document.elevation }, { type: "sight", mode: "any", level }));
 }
 
 /** Feet, the way roll-bonuses measures (PF edge to edge, with elevation) when it is active, else center to center. */

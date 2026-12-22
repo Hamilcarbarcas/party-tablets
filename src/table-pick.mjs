@@ -103,14 +103,8 @@ function wrapTokenClicks() {
       event?.stopPropagation?.();
     },
   };
-  const proto = foundry.canvas.placeables.Token.prototype;
   for (const [name, fn] of Object.entries(wrappers)) {
-    if (typeof proto[name] !== "function") continue;
-    if (globalThis.libWrapper) libWrapper.register(MODULE_ID, `${target}.${name}`, fn, libWrapper.MIXED);
-    else {
-      const original = proto[name];
-      proto[name] = function (...args) { return fn.call(this, original.bind(this), ...args); };
-    }
+    libWrapper.register(MODULE_ID, `${target}.${name}`, fn, libWrapper.MIXED);
   }
 }
 

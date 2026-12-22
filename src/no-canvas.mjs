@@ -18,7 +18,7 @@
  * move) still runs here, where its variables live.
  */
 
-import { log } from "./const.mjs";
+import { MODULE_ID, log } from "./const.mjs";
 import { tabletScene } from "./scene.mjs";
 import { setSelectionSource, setTargets, standIn, tokenOfActor } from "./targets.mjs";
 import { pickedSelection } from "./actor-pick.mjs";
@@ -49,12 +49,10 @@ function defineCanvasStandIns() {
   define("dimensions", () => tabletScene()?.dimensions ?? null);
 }
 
-/** `Actor#getActiveTokens` from the tablet's scene: documents, or stand-ins for the placeables. */
+/** MIXED on `Actor#getActiveTokens`: from the tablet's scene, documents or stand-ins for the placeables. */
 function patchActiveTokens() {
-  const proto = foundry.documents.Actor.prototype;
-  const original = proto.getActiveTokens;
-  proto.getActiveTokens = function (linked = false, document = false) {
-    if (canvas?.ready) return original.call(this, linked, document);
+  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.getActiveTokens", function (wrapped, linked = false, document = false) {
+    if (canvas?.ready) return wrapped(linked, document);
     const scene = tabletScene();
     if (!scene) return [];
     const tokens = [];
@@ -63,21 +61,19 @@ function patchActiveTokens() {
       tokens.push(document ? t : standIn(t));
     }
     return tokens;
-  };
+  }, "MIXED");
 }
 
 /**
- * Core floats "+Bless" over an actor's tokens when an effect changes, with no check for a canvas; with
- * tokens to hand it now, it would draw on one that is not there.
+ * Core floats "+Bless" over an actor's tokens when an effect changes, with no check for a canvas
+ * (`canvas.interface`); with tokens to hand it now, it would draw on one that is not there. No hook.
  */
 function quietScrollingStatus() {
-  const proto = foundry.documents.ActiveEffect.prototype;
-  const original = proto._displayScrollingStatus;
-  if (typeof original !== "function") return;
-  proto._displayScrollingStatus = function (...args) {
+  if (typeof CONFIG.ActiveEffect.documentClass.prototype._displayScrollingStatus !== "function") return;
+  libWrapper.register(MODULE_ID, "CONFIG.ActiveEffect.documentClass.prototype._displayScrollingStatus", function (wrapped, ...args) {
     if (!canvas?.ready) return;
-    return original.apply(this, args);
-  };
+    return wrapped(...args);
+  }, "MIXED");
 }
 
 /** Sequencer effects from a tablet: broadcast as usual, nothing to draw locally. */

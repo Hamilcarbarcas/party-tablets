@@ -80,8 +80,23 @@
 - PF1 Enhanced Spellbooks' spellbook, favored spells and prepare windows fill the screen on a tablet,
   with a solid background.
 
+- **Edit button** in the bar: PF1 sheets open in Play mode, and the button switches the open sheet
+  between Play and Edit (its own switch sits in the window header, hidden on a tablet).
+- Scenes with floors: a tablet follows its handler's floor as well as its scene, and the Targets
+  list shows only creatures on, or seen from, the acting character's floor.
+
+### Changed
+
+- Requires Foundry VTT v14, Pathfinder 1e v12.1 and libWrapper.
+- Windows can no longer be detached into a browser window of their own on a tablet.
+
 ### Fixed (on tablets)
 
+- Attacks from a tablet have targets again: PF1 v12 collects them only with a canvas.
+- Choosing which targets to keep, when an action allows fewer than you have targeted, keeps your
+  picks instead of dropping them all.
+- A blinded character's Targets list shows what its blindsense, tremorsense or other special senses
+  find, instead of nothing.
 - Switching sheet tabs is quicker: no window re-measuring on each tap, and no busy spinner for a tab
   switch.
 - The close button on a character tab works (core's `button > *` rule passed every tap to the tab).

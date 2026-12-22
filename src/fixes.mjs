@@ -1,8 +1,7 @@
-import { error, log } from "./const.mjs";
+import { warn } from "./const.mjs";
 
-const PLACEABLE_DOCUMENTS = [
-  "Token", "MeasuredTemplate", "Tile", "Drawing", "Wall", "AmbientLight", "AmbientSound", "Note", "Region",
-];
+/** Core's minimum Chromium (client-issues.mjs `#BROWSER_TESTS`), whose warning skipResolutionCheck hides too. */
+const MIN_CHROMIUM = 146;
 
 /**
  * PIXI tickers stay off: nothing draws PIXI on a tablet, but a module's own PIXI app (Sequencer's
@@ -21,39 +20,12 @@ export function stopTickers() {
 }
 
 /**
- * Core's CanvasDocument#_onDelete ends with `this.layer.clipboard...`, and `layer` is null without a
- * canvas, so every placeable deletion throws on a tablet before the delete hooks run. The throw comes
- * after the rest of the method, so it is caught and dropped when there is no layer. § 17.1 (A5)
- */
-export function guardPlaceableDelete() {
-  const patched = new Set();
-  for (const name of PLACEABLE_DOCUMENTS) {
-    const cls = CONFIG[name]?.documentClass;
-    if (!cls) continue;
-    let proto = cls.prototype;
-    while (proto && !(Object.hasOwn(proto, "_onDelete") && Object.getOwnPropertyDescriptor(proto, "layer")?.get)) {
-      proto = Object.getPrototypeOf(proto);
-    }
-    if (!proto || patched.has(proto)) continue;
-    const original = proto._onDelete;
-    proto._onDelete = function (...args) {
-      try {
-        return original.apply(this, args);
-      } catch (err) {
-        if (!this.layer) return;
-        throw err;
-      }
-    };
-    patched.add(proto);
-  }
-  if (patched.size) log(`guarded _onDelete on ${patched.size} placeable document classes`);
-  else error("placeable _onDelete guard found no CanvasDocument prototype; deletions may throw");
-}
-
-/**
- * The shell owns the layout, so core's "window too small" error is noise on a tablet. § 10
- * Runs at `ready`, before core's usability checks.
+ * The shell owns the layout, so core's "window too small" error is noise on a tablet: an 800-pixel
+ * screen always fails it. § 10. Runs at `ready`, before core's usability checks. Core runs its browser
+ * version check in the same call, so an old browser is logged here instead.
  */
 export function skipResolutionCheck() {
   if (typeof game.issues?._detectUsabilityIssues === "function") game.issues._detectUsabilityIssues = () => {};
+  const chromium = Number(navigator.userAgent.match(/Chrom(?:e|ium)\/(\d+)\./)?.[1]);
+  if (chromium && (chromium < MIN_CHROMIUM)) warn(`Chromium ${chromium} is below core's minimum (${MIN_CHROMIUM})`);
 }

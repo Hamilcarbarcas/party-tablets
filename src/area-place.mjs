@@ -1,23 +1,25 @@
 /**
  * Placing areas from a tablet. § 8, § 33
  *
- * PF1 places a use's template only with a canvas (`useMeasureTemplate && canvas.scene`), so on a tablet
- * an area spell skips placement and hits the player's targets. For an action astora's Area Templates
- * claims, the tablet now asks its handler to place it: the handler gets a banner ("Matt (Kamaal): place
- * Fireball") and astora's own placement tool, with the caster's token from the request, and answers
- * with what was placed. The tablet's use goes on from there exactly as after a local placement: astora
- * builds the Regions on the tablet and creates them through the GM, the creatures inside become the
- * targets, and the chat card, rolls and hooks all stay on the tablet (§ 8.2).
+ * PF1 places a use's area only with a canvas (`promptAreaPlacement` returns true at once without
+ * `canvas.scene`), so on a tablet an area spell skips placement and hits the player's targets. For an
+ * action astora's Area Templates claims, the tablet asks its handler to place it instead: the handler
+ * gets a banner ("Matt (Kamaal): place Fireball") and astora's own placement tool, with the caster's
+ * token from the request, and answers with what was placed. The tablet's use goes on from there
+ * exactly as after a local placement: astora builds the Regions on the tablet, creates them through
+ * the GM and sets `shared.template`, the creatures inside become the targets, and the chat card, rolls
+ * and hooks all stay on the tablet (§ 8.2).
  *
- * The tablet steps in at `getTargets`, the step right after the one PF1 skipped. Cancelled (either
- * side), it stops the use through `pf1PreActionUse`; if the use stops later for another reason, the
- * placed area is deleted, as PF1 deletes its own template then.
+ * The tablet steps in at `promptAreaPlacement` (one MIXED wrap), then collects the targets PF1 skips
+ * without a canvas (targets.mjs). Returning false cancels the use before anything is spent or posted;
+ * a use stopped later deletes `shared.template` through PF1 itself.
  *
  * Unclaimed actions (no Area section) keep PF1's no-canvas behavior: no template, the player's targets.
  */
 
 import { MODULE_ID, isTablet, localize } from "./const.mjs";
 import { handlerFor, tabletScene } from "./scene.mjs";
+import { collectTargets } from "./targets.mjs";
 
 const PLACE = `${MODULE_ID}.placeArea`;
 const END = `${MODULE_ID}.endPlaceArea`;
@@ -99,28 +101,29 @@ function showWaiting(handler, itemName) {
   };
 }
 
-/** Stops the use before anything is spent or posted (pf1PreActionUse, below). */
-function cancelUse(actionUse, key, data) {
-  actionUse.shared.ptAreaCancelled = true;
+/** Warns, and returns false: PF1 then stops the use before anything is spent or posted. */
+function cancelUse(key, data) {
   if (key) ui.notifications.warn(localize(key, data));
+  return false;
 }
 
 /**
- * Asks the handler to place a use's area and finishes it with the answer. Leaves `shared.template` set
- * (as a local placement does) or marks the use cancelled; an unclaimed action is left alone.
+ * Asks the handler to place a use's area and finishes it with the answer, which sets `shared.template`
+ * as a local placement does. Resolves true when placed, skipped or unclaimed (the use goes on), false
+ * when cancelled or failed.
  */
 async function placeRemotely(actionUse) {
   const api = areas();
   const ask = api?.request(actionUse);
-  if (!ask) return;
+  if (!ask) return true;
   const { item } = actionUse;
   const handler = handlerFor();
   const scene = tabletScene();
-  if (!handler || !scene) return cancelUse(actionUse, "Targets.Error.noHandler");
+  if (!handler || !scene) return cancelUse("Targets.Error.noHandler");
   if (!actionUse.token || actionUse.token.parent !== scene) {
-    return cancelUse(actionUse, "Targets.Error.noToken", { name: item.actor?.name ?? "" });
+    return cancelUse("Targets.Error.noToken", { name: item.actor?.name ?? "" });
   }
-  if (document.getElementById("pt-picking")) return cancelUse(actionUse, "AreaPlace.Pending");
+  if (document.getElementById("pt-picking")) return cancelUse("AreaPlace.Pending");
 
   const label = item.actor ? `${item.actor.name}, ${item.name}` : item.name;
   const close = showWaiting(handler, item.name);
@@ -134,47 +137,37 @@ async function placeRemotely(actionUse) {
     close();
   }
 
-  if (answer?.skipped) return; // Larger than the scene: PF1 skips its template too.
-  if (answer?.cancelled) return cancelUse(actionUse, "AreaPlace.Cancelled", { item: item.name });
+  if (answer?.skipped) return true; // Larger than the scene: PF1 skips its area too.
+  if (answer?.cancelled) return cancelUse("AreaPlace.Cancelled", { item: item.name });
   if (answer?.error || !answer?.placed) {
     const key = answer?.error === "busy" ? "AreaPlace.Busy"
       : answer?.error === "scene" ? "Targets.Error.scene"
         : answer?.error === "unclaimed" ? "AreaPlace.Unclaimed"
           : "AreaPlace.Failed";
-    return cancelUse(actionUse, key, { user: answer?.by ?? "", item: item.name });
+    return cancelUse(key, { user: answer?.by ?? "", item: item.name });
   }
-
-  const measured = await api.commit(actionUse, ask.entry, ask.request, answer, scene);
-  if (!measured) return cancelUse(actionUse, null);
-  actionUse.shared.ptAreaPlaced = measured;
+  // astora warns itself when it cannot build the area.
+  return (await api.commit(actionUse, ask.entry, ask.request, answer, scene)) === true;
 }
 
-function wrapActionUse() {
-  const target = "pf1.actionUse.ActionUse.prototype";
-  // The step after PF1's (skipped) template step; it reads `shared.template` for its targets.
-  const getTargets = async function (wrapped, ...args) {
-    const shared = this.shared;
-    if (!canvas?.ready && shared?.useMeasureTemplate && !shared.template && !shared.ptAreaPlaced) {
-      try {
-        await placeRemotely(this);
-      } catch (err) {
-        console.error(`${MODULE_ID} | placing an area from a tablet failed`, err);
-        cancelUse(this, "AreaPlace.Failed", { item: this.item?.name ?? "" });
-      }
+/**
+ * MIXED on ActionUse#promptAreaPlacement. With a canvas, PF1 (and astora's own wrap) place as usual.
+ * Without one: place at the table, then collect the targets PF1 would collect next, were there a canvas.
+ */
+async function promptAreaPlacement(wrapped, ...args) {
+  if (canvas?.ready) return wrapped(...args);
+  if (this.shared.config.areaTemplate && !this.shared.template) {
+    let placed;
+    try {
+      placed = await placeRemotely(this);
+    } catch (err) {
+      console.error(`${MODULE_ID} | placing an area from a tablet failed`, err);
+      placed = cancelUse("AreaPlace.Failed", { item: this.item?.name ?? "" });
     }
-    return wrapped(...args);
-  };
-  // A use that stops after placing (a script's reject, another module's pf1PreActionUse) leaves no
-  // area behind; PF1 deletes its own template the same way. A finished use returns itself.
-  const process = async function (wrapped, ...args) {
-    const out = await wrapped(...args);
-    const placed = this.shared?.ptAreaPlaced;
-    if (placed && out !== this) await placed.delete?.();
-    return out;
-  };
-  libWrapper.register(MODULE_ID, `${target}.getTargets`, getTargets, libWrapper.WRAPPER);
-  libWrapper.register(MODULE_ID, `${target}.process`, process, libWrapper.WRAPPER);
-  Hooks.on("pf1PreActionUse", (actionUse) => (actionUse?.shared?.ptAreaCancelled ? false : undefined));
+    if (!placed) return false;
+  }
+  await collectTargets(this);
+  return true;
 }
 
 // --- Registration --------------------------------------------------------------------------------------
@@ -187,6 +180,6 @@ export function registerAreaPlace() {
 
 /** Tablet only, at `ready` (astora's areas API is set at `ready`; it is read when used). */
 export function installAreaPlace() {
-  if (!isTablet() || !globalThis.libWrapper || !globalThis.pf1?.actionUse?.ActionUse) return;
-  wrapActionUse();
+  if (!isTablet()) return;
+  libWrapper.register(MODULE_ID, "pf1.components.ActionUse.prototype.promptAreaPlacement", promptAreaPlacement, "MIXED");
 }

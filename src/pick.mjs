@@ -154,7 +154,8 @@ function openMenu(entry) {
     const choice = event.target.closest("[data-pick]")?.dataset.pick;
     if (!choice && event.target !== menu) return;
     closeMenu();
-    if (choice === "view") (await fromUuid(uuid))?.sheet?.render(true, { editable: false });
+    // PF1 opens a compendium item read-only by itself.
+    if (choice === "view") (await fromUuid(uuid))?.sheet?.render({ force: true });
     else if (choice === "add") await addToOrigin(uuid, name);
   });
   document.body.append(menu);

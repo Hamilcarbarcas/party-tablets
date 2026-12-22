@@ -24,16 +24,30 @@ export function tabletScene() {
   return viewed ?? game.scenes.active ?? null;
 }
 
+/** The floor of the tablet's scene its handler is viewing, or null (the handler is elsewhere). (v14 plan PT-6) */
+export function tabletLevel() {
+  const handler = handlerFor();
+  const scene = tabletScene();
+  return (scene && (handler?.viewedScene === scene.id)) ? (handler.viewedLevel ?? null) : null;
+}
+
 let currentSceneId = null;
+let currentLevelId = null;
 
 function applyScene() {
   const scene = tabletScene();
   const id = scene?.id ?? null;
-  if (id === currentSceneId) return;
+  const levelId = tabletLevel();
+  if ((id === currentSceneId) && (levelId === currentLevelId)) return;
+  const sceneChanged = id !== currentSceneId;
   currentSceneId = id;
-  // Only the canvas sets viewedScene; without the broadcast, other clients drop this user's targets.
+  currentLevelId = levelId;
+  // Only the canvas sets viewedScene and viewedLevel; without the broadcast, other clients drop this
+  // user's targets.
   game.user.viewedScene = id;
-  game.user.broadcastActivity({ sceneId: id, targets: [] });
+  game.user.viewedLevel = levelId;
+  game.user.broadcastActivity({ sceneId: id, levelId, ...(sceneChanged ? { targets: [] } : {}) });
+  if (!sceneChanged) return;
   log(`following scene ${scene?.name ?? "(none)"}`);
   Hooks.callAll("partyTablets.sceneChanged", scene);
 }
@@ -42,7 +56,7 @@ function applyScene() {
 export function followHandlerScene() {
   applyScene();
   game.socket.on("userActivity", (userId, data) => {
-    if (!data || !("sceneId" in data)) return;
+    if (!data || (!("sceneId" in data) && !("levelId" in data))) return;
     if (userId === handlerFor()?.id) applyScene();
   });
   Hooks.on("userConnected", () => applyScene());

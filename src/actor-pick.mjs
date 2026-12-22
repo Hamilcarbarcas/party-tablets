@@ -24,7 +24,7 @@ import { standIn, tokenOfActor } from "./targets.mjs";
 const HIDDEN_FLAG = "pickerHidden";
 
 // PF1 inline links that act on "selected tokens, else your character" when no `as` is given.
-const PF1_LINK_HANDLERS = ["apply", "toggle", "save", "ability", "skill", "use", "health", "condition"];
+const PF1_LINK_HANDLERS = ["apply", "toggle", "save", "ability", "skill", "use", "health", "condition", "action"];
 
 const CONTROLS = [
   // PF1 chat cards: apply damage or healing; roll the save a spell asks for (not a defense card's own).

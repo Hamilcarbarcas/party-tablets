@@ -10,8 +10,27 @@
   ],
   "version": "0.0.0",
   "compatibility": {
-    "minimum": "13",
-    "verified": "13"
+    "minimum": "14",
+    "verified": "14.371"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "pf1",
+        "type": "system",
+        "compatibility": {
+          "minimum": "12.1",
+          "verified": "12.1"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "lib-wrapper",
+        "type": "module",
+        "reason": "Patches PF1's action flow, actor and token preparation, and window menus for clients without a canvas."
+      }
+    ]
   },
   "esmodules": [
     "src/party-tablets.mjs"

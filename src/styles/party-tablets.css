@@ -292,6 +292,10 @@ body.pt-tablet #pt-bar .pt-fixed-tab {
   justify-content: center;
   font-size: 1.35em;
 }
+/* The Edit button's place among the middle buttons; empty while the sheet cannot switch mode. */
+body.pt-tablet #pt-bar .pt-mode-slot {
+  display: contents;
+}
 body.pt-tablet #pt-bar .pt-actor-tab {
   max-width: 190px;
   flex: 0 0 auto;

@@ -4,8 +4,9 @@
 
 ## Requirements
 
-- Foundry VTT v13
-- Pathfinder 1e v11 (the compendium browser pane and the sheet adaptations are PF1's)
+- Foundry VTT v14
+- Pathfinder 1e v12.1 (the compendium browser pane and the sheet adaptations are PF1's)
+- [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper)
 
 ## Contents
 
@@ -65,6 +66,9 @@ The bar sits at the bottom of the screen (or the top, from the menu).
   their tab goes away when closed.
 - The eye button beside an actor you own hides its tab from the bar (your assigned character always
   stays).
+- Sheets open in Play mode. The <i class="fa-solid fa-pen-to-square"></i> **Edit** button in the bar
+  switches the open sheet between Play and Edit, and is lit in Edit mode. It is missing while the
+  sheet can't be edited.
 
 ### Party, Targets, Chat, Combat, Browse
 
@@ -80,7 +84,9 @@ open.
   with distance, cover and concealment. Names are what the map would show you (Token Randomizer's
   obscured names included). Search by name and hide groups with the chips above the list. **At the table** asks the GM or display to pick instead: they click tokens on their
   screen, and the picks show on the tablet as they go. Tap to target or untarget; the targets show on the table's screens in your color and
-  attacks use them. Needs a GM or display online to see for you.
+  attacks use them. Only creatures on, or seen from, your character's floor are listed, and a blinded
+  character still lists what its blindsense or tremorsense finds. Needs a GM or display online to see
+  for you.
 - **Chat and Combat:** the chat log and the combat tracker. Chat has an unread count while closed;
   Combat and your character's tab are marked on your turn. Opening Chat does not pop up the keyboard; tap the message box to type. While the keyboard is
   up, the screen fits the space above it and the tab bar steps aside; this works for any text field,
@@ -132,7 +138,8 @@ Both settings are also in the menu.
 Roll dialogs, prompts, item sheets and anything else that opens a window appear centered over a dimmed
 pane. An item sheet belongs to the character tab it was opened from and hides while you look at
 another tab. PF1 Enhanced Spellbooks' spellbook, favored spells and prepare windows fill the screen
-instead, on a solid background.
+instead, on a solid background. Windows can't be detached into a browser window of their own on a
+tablet.
 
 ## Busy guard
 
@@ -154,7 +161,7 @@ browser all work. Anything that needs the map needs a GM.
 
 ## Works with
 
-- **Party Screens:** a tablet follows the scene its handler is viewing: an assigned GM or display, by
+- **Party Screens:** a tablet follows the scene and floor its handler is viewing: an assigned GM or display, by
   default the first connected display, otherwise the GM.
 - **Astora's mod:** the Party pane shows its party bar and action tracker.
 - **PF1 Companions:** companions are grouped in the Characters list.

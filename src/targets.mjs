@@ -7,12 +7,12 @@
  * usual. Every change is broadcast with the tablet's scene, so the canvas clients draw the markers in
  * this player's color.
  *
- * Core's `User#_onUpdateTokenTargets` (PF1 calls it to clear targets after an attack) reads
- * `canvas.scene.id`, which throws without a canvas; on a tablet it is redirected here.
+ * PF1 collects an action's targets only with a canvas, so the tablet collects them itself
+ * (`collectTargets`, from area-place.mjs) and maps the picks of PF1's target limit dialog to stand-ins.
  */
 
 import { MODULE_ID, log } from "./const.mjs";
-import { tabletScene } from "./scene.mjs";
+import { tabletLevel, tabletScene } from "./scene.mjs";
 
 const standIns = new WeakMap(); // TokenDocument → TokenStandIn, so a target keeps its identity
 
@@ -68,10 +68,7 @@ export class TokenStandIn {
   }
 
   #size() {
-    const doc = this.document;
-    if (typeof doc.getSize === "function") return doc.getSize();
-    const grid = doc.parent?.grid?.size ?? 100;
-    return { width: doc.width * grid, height: doc.height * grid };
+    return this.document.getSize();
   }
 }
 
@@ -92,27 +89,57 @@ export function tokenOfActor(actor) {
 }
 
 /**
- * PF1's `ItemPF#use` takes the acting token from the canvas (`actor.getActiveTokens`), which is empty
- * without one, so every use on a tablet had no token and everything positional (flanking, range, cover)
- * switched off or threw. Supplies the actor's TokenDocument on the tablet's scene when none was given.
- * § 27.3
+ * PF1 takes the acting token from `actor.getActiveTokens(true, true)`, linked tokens only (no-canvas.mjs
+ * answers it from the tablet's scene). Without a token everything positional (flanking, range, cover,
+ * an area's origin) switches off, so an unlinked token of the actor is supplied here. § 27.3
  */
 function supplyUseToken() {
-  const ItemPF = globalThis.pf1?.documents?.item?.ItemPF;
-  if (!ItemPF) return;
-  const supply = function (wrapped, options = {}, ...rest) {
-    if (!canvas?.ready && !options?.token && this.actor) {
-      const token = tokenOfActor(this.actor);
-      if (token) options = { ...options, token };
-    }
-    return wrapped(options, ...rest);
-  };
-  if (globalThis.libWrapper) {
-    libWrapper.register(MODULE_ID, "pf1.documents.item.ItemPF.prototype.use", supply, libWrapper.WRAPPER);
-  } else {
-    const original = ItemPF.prototype.use;
-    ItemPF.prototype.use = function (...args) { return supply.call(this, original.bind(this), ...args); };
+  Hooks.on("pf1.action.shared.init", (action, _useOptions, options) => {
+    if (canvas?.ready || !action?.actor) return;
+    options.token ??= tokenOfActor(action.actor);
+  });
+}
+
+/**
+ * The targets of a use from a tablet. PF1 collects them right after placing its area, but only with a
+ * canvas (`shared.useTargets && canvas.scene`), so every attack from a tablet had none. The same step,
+ * without the canvas test; called where PF1's skipped one would run (area-place.mjs).
+ */
+export async function collectTargets(actionUse) {
+  const shared = actionUse.shared;
+  shared.useTargets ??= actionUse.action.hasTargets;
+  if (shared.useTargets) await actionUse.getTargets();
+}
+
+/**
+ * MIXED on ActionUse#_filterTargets, tablet only. With more targets than the action allows PF1 opens a
+ * pick dialog and maps the picks through `TokenDocument#object`, which is null without a canvas, so
+ * every pick was lost. PF1 filters here with its limit lifted; then the same dialog runs, and the picks
+ * become stand-ins. Cancelled, the targets stay as they were, as in PF1.
+ */
+async function filterTargets(wrapped, targets, ...rest) {
+  if (canvas?.ready) return wrapped(targets, ...rest);
+  const shared = this.shared;
+  const limit = shared.maxTargets;
+  shared.maxTargets = 0;
+  let filtered;
+  try {
+    filtered = await wrapped(targets, ...rest);
+  } finally {
+    shared.maxTargets = limit;
   }
+  if (!limit || filtered.size <= limit) return filtered;
+  const { SECRET, NEUTRAL } = CONST.TOKEN_DISPOSITIONS;
+  let picks = await pf1.utils.dialog.getToken({
+    reference: this.token,
+    tokens: [...filtered].map((t) => t.document).filter((doc) => doc.disposition !== SECRET || game.user.isGM),
+    multiple: true,
+    maximum: limit,
+    selected: [...filtered].slice(0, limit).map((t) => t.id),
+  }, [NEUTRAL, SECRET]);
+  if (!picks) return filtered;
+  if (!Array.isArray(picks)) picks = [picks];
+  return new Set(picks.map((doc) => standIn(doc)).filter(Boolean));
 }
 
 /** Target ids on the tablet's scene. */
@@ -155,20 +182,13 @@ function release(entry) {
 
 /** Tells the canvas clients this tablet's scene and targets in one message (they need both). */
 export function broadcastTargets() {
-  game.user.broadcastActivity({ sceneId: tabletScene()?.id ?? null, targets: targetIds() });
+  game.user.broadcastActivity({ sceneId: tabletScene()?.id ?? null, levelId: tabletLevel(), targets: targetIds() });
 }
 
 /** Tablet only, at `ready`. */
 export function installTargets() {
-  const proto = foundry.documents.User.prototype;
-  const original = proto._onUpdateTokenTargets;
-  proto._onUpdateTokenTargets = function (targetIds = []) {
-    if (canvas?.ready) return original.call(this, targetIds);
-    // Callers broadcast themselves (PF1 does after clearing); only the local set changes here.
-    if (this.isSelf) setTargets(targetIds, { broadcast: false });
-  };
-
   supplyUseToken();
+  libWrapper.register(MODULE_ID, "pf1.components.ActionUse.prototype._filterTargets", filterTargets, "MIXED");
 
   Hooks.on("partyTablets.sceneChanged", () => {
     if (game.user.targets.size) setTargets([], { broadcast: false });

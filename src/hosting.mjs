@@ -4,7 +4,12 @@
  * Every framed window is either hosted (pinned to the pane, shown only while its view is active) or
  * an overlay (centered in the pane, above a backdrop). Hosted windows that are hidden do not
  * re-render; a render request marks them dirty and they render when shown again.
+ *
+ * Only ApplicationV2 windows are hosted or placed: core's, PF1's and ours all are. A V1 window from
+ * another module still opens, unmanaged.
  */
+
+import { MODULE_ID } from "./const.mjs";
 
 const hosted = new Map();   // app → { view, slot }
 const overlays = new Map(); // app → { owner }
@@ -15,20 +20,18 @@ let onHostedRendered = () => {};
 let onOverlayChanged = () => {};
 let backdrop = null;
 
-const elementOf = (app) => (app.element instanceof HTMLElement ? app.element : app.element?.[0]) ?? null;
-const isV1 = (app) => app instanceof foundry.appv1.api.Application;
+const elementOf = (app) => app.element ?? null;
 
 function isFramed(app) {
-  return isV1(app) ? app.options?.popOut !== false : app.hasFrame === true;
+  return app.hasFrame === true;
 }
 
 function actorOf(app) {
-  const doc = app.document ?? app.object;
-  return doc?.documentName === "Actor" ? doc : null;
+  return app.document?.documentName === "Actor" ? app.document : null;
 }
 
 function isActorSheet(app) {
-  return app instanceof foundry.appv1.sheets.ActorSheet || app instanceof foundry.applications.sheets.ActorSheetV2;
+  return app instanceof foundry.applications.sheets.ActorSheetV2;
 }
 
 function isCompendiumBrowser(app) {
@@ -48,7 +51,7 @@ function classify(app) {
 
 /** The actor tab an overlay belongs to (an item sheet of that actor), or null for a global one. */
 function ownerOf(app) {
-  const doc = app.document ?? app.object;
+  const doc = app.document;
   const actor = doc?.documentName === "Actor" ? doc : doc?.parent?.documentName === "Actor" ? doc.parent : null;
   if (!actor) return null;
   const view = `actor:${actor.uuid}`;
@@ -63,7 +66,7 @@ function suppressWhileHidden(app) {
     const entry = hosted.get(this);
     if (entry && this.rendered && !visible.has(entry.view)) {
       this._ptDirty = true;
-      return isV1(this) ? this : Promise.resolve(this);
+      return Promise.resolve(this);
     }
     return render.apply(this, args);
   };
@@ -122,7 +125,6 @@ function placeOverlay(app) {
     position.left = Math.round(pane.left + (pane.width - width) / 2);
     position.top = Math.round(pane.top + Math.max(margin, (pane.height - height) / 2));
     app.setPosition(position);
-    // V1 windows reach the render hook before they count as rendered.
     refreshBackdrop();
   });
   refreshBackdrop();
@@ -186,16 +188,9 @@ export function registerHosting({ opened, closed, rendered, overlayChanged }) {
   onHostedClosed = closed;
   onHostedRendered = rendered ?? onHostedRendered;
   onOverlayChanged = overlayChanged ?? onOverlayChanged;
-  // V1 hooks stop at each window's baseApplication ("renderActorSheet", "renderDialog", ...), so there is
-  // no V1 hook every window fires. Every V1 window does pass through _callHooks.
-  const V1 = foundry.appv1.api.Application.prototype;
-  const callHooks = V1._callHooks;
-  V1._callHooks = function (hookName, ...args) {
-    const result = callHooks.call(this, hookName, ...args);
-    if (hookName === "render") onRender(this);
-    else if (hookName === "close") onClose(this);
-    return result;
-  };
+  // Every window's menu offers "Detach" into a browser window of its own, which the shell cannot
+  // place or hide. Core shows the entry only when this answers true.
+  libWrapper.register(MODULE_ID, "foundry.applications.api.ApplicationV2.prototype._canDetach", () => false, "MIXED");
   Hooks.on("renderApplicationV2", (app) => onRender(app));
   Hooks.on("closeApplicationV2", (app) => onClose(app));
 }
@@ -211,7 +206,7 @@ export function showViews(views) {
     applyHostedClasses(app);
     if (visible.has(entry.view) && app._ptDirty) {
       app._ptDirty = false;
-      app._ptRender.call(app, isV1(app) ? false : {});
+      app._ptRender.call(app, {});
     }
   }
   for (const [app, entry] of overlays) {
@@ -233,9 +228,9 @@ export function isOverlay(app) {
   return overlays.has(app);
 }
 
-/** The innermost open window, V1 or V2, whose element contains `el`. */
+/** The innermost open window whose element contains `el`. */
 export function appContaining(el) {
-  const candidates = [...Object.values(ui.windows ?? {}), ...(foundry.applications.instances?.values() ?? [])];
+  const candidates = foundry.applications.instances.values();
   let best = null;
   let bestSize = Infinity;
   for (const app of candidates) {

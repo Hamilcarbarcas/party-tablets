@@ -96,7 +96,7 @@ export function activate(view) {
   const sheet = actor?.sheet;
   const waiting = !!actor && !hostedApps(view).length;
   placeholder.classList.toggle("active", waiting);
-  if (waiting && sheet && !sheet.rendered) sheet.render(true);
+  if (waiting && sheet && !sheet.rendered) sheet.render({ force: true });
 
   if (view) rememberView(view);
   renderBar();
@@ -234,12 +234,13 @@ function onHostedOpened(app, entry) {
   if (entry.view === "browse") {
     for (const other of hostedApps("browse")) if (other !== app) other.close();
   }
-  // V1 sheets reach their render hook before they count as rendered; a bar drawn now would show the
-  // new tab as closed (dimmed).
+  // After the render hook, so the new tab is drawn as open.
   setTimeout(renderBar, 0);
 }
 
 function onHostedRendered(app, entry) {
+  // A mode switch re-renders the sheet: keep the Edit button in step.
+  if (entry.view === current) refreshEditButton();
   if (entry.view !== "browse" || !pane) return;
   // A browse button elsewhere (a sheet, a spellbook window) opened or refiltered the browser. § 19
   if (browserRendered(current) && !panels.browse) togglePanel("browse", true);
@@ -288,6 +289,52 @@ function panelTab(name, iconClass, label, badge) {
   }, [icon(iconClass), badge ? h("span", { class: "pt-badge", text: badge }) : null]);
 }
 
+// --- Sheet mode (v14 plan PT-2) ----------------------------------------------------------------------
+
+/**
+ * PF1's sheet opens in Play mode, and its Play / Edit switch sits in the window header, which a tablet
+ * hides. The bar's Edit button presses that switch, so PF1 keeps deciding what each mode allows. Shown
+ * only while the sheet can switch: "locked" (not editable, or an update pending) and "view" have no switch.
+ */
+function currentSheet() {
+  const sheet = currentActor()?.sheet;
+  return sheet?.rendered ? sheet : null;
+}
+
+function sheetMode() {
+  const mode = currentSheet()?.mode;
+  return (mode === "play" || mode === "edit") ? mode : null;
+}
+
+function editButton() {
+  const mode = sheetMode();
+  if (!mode) return null;
+  const label = localize("Bar.Edit");
+  return h("button", {
+    type: "button",
+    class: `pt-tab pt-fixed-tab pt-edit-mode${mode === "edit" ? " active" : ""}`,
+    dataset: { action: "editMode" },
+    "aria-label": label,
+    "aria-pressed": String(mode === "edit"),
+    "data-tooltip": label,
+  }, icon("fa-solid fa-pen-to-square"));
+}
+
+function toggleEditMode() {
+  currentSheet()?.element.querySelector('.toggle-mode [data-action="toggleMode"]')?.click();
+}
+
+/** Redraws the Edit button alone: the sheet re-renders far more often than the bar changes. */
+function refreshEditButton() {
+  const old = bar?.querySelector(".pt-edit-mode");
+  const slot = bar?.querySelector(".pt-mode-slot");
+  if (!slot) return;
+  const next = editButton();
+  if (old && next) old.replaceWith(next);
+  else if (old) old.remove();
+  else if (next) slot.append(next);
+}
+
 function yourTurnActor() {
   const actor = game.combat?.started ? game.combat.combatant?.actor : null;
   return actor && isOwned(actor) ? actor : null;
@@ -324,6 +371,7 @@ export function renderBar() {
     panelTab("actors", "fa-solid fa-address-book", localize("Bar.Actors")),
   ];
   const middle = [
+    h("span", { class: "pt-mode-slot" }, editButton()),
     browseAvailable() ? panelTab("browse", "fa-solid fa-book-open", localize("Bar.Browse")) : null,
     calendarApi() ? h("button", {
       type: "button",
@@ -361,7 +409,10 @@ const calendarWindow = () => Object.values(ui.windows).find((a) => (a.element?.[
 // Set while the calendar is open because the bar button opened it.
 let calendarFromBar = false;
 
-/** Simple Calendar has no close in its API; its main window is the V1 app with element id fsc-kf. */
+/**
+ * Simple Calendar has no close in its API; its main window is the V1 app with element id fsc-kf.
+ * Written for Simple Calendar Reborn on v13, which has no v14 version yet: revisit with it.
+ */
 function toggleCalendar() {
   const api = calendarApi();
   if (!api) return;
@@ -400,6 +451,7 @@ function onBarClick(event) {
   }
   if (event.target.closest("[data-action=reload]")) return window.location.reload();
   if (event.target.closest("[data-action=calendar]")) return toggleCalendar();
+  if (event.target.closest("[data-action=editMode]")) return toggleEditMode();
   const panelButton = event.target.closest("[data-panel]");
   if (panelButton) return togglePanel(panelButton.dataset.panel);
   if (event.target.closest(".pt-menu")) return openMenu();
@@ -492,7 +544,7 @@ function onBrowseClick(event) {
   const button = event.target.closest("[data-browser]");
   const app = button ? globalThis.pf1?.applications?.compendiums?.[button.dataset.browser] : null;
   if (!app) return;
-  app.render(true, { focus: true });
+  app.render({ force: true, focus: true });
   for (const el of browseLayer.querySelectorAll(".pt-browse-btn")) el.classList.toggle("active", el === button);
 }
 

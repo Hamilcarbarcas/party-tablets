@@ -12,6 +12,7 @@
  */
 
 import { MODULE_ID } from "./const.mjs";
+import { hostedApps } from "./hosting.mjs";
 
 const LEVELS = new Set(["large", "larger", "largest", "huge"]);
 
@@ -64,7 +65,7 @@ export function refreshDisplay() {
   applyTextSize();
   // Column fits (astora's action rows) are measured at render; re-measure at the new text size.
   if (document.body.dataset.ptLarge !== before) {
-    for (const app of Object.values(ui.windows)) if (app.rendered && app.document?.documentName === "Actor") app.render();
+    for (const app of hostedApps()) if (app.rendered && app.document?.documentName === "Actor") app.render();
   }
   applyScreen();
 }

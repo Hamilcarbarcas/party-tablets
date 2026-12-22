@@ -14,6 +14,8 @@ const hot = new Set();   // actor uuids prepared on demand at least once
 const armed = new Set(); // actor uuids currently waiting for a first read
 let skipped = 0;
 let peeking = 0;         // > 0: reads of an armed `system` get the unprepared values (§ 39)
+/** On-demand preparations logged with the reading call's stack: what made a deferred actor prepare. */
+const TRACED = 5;
 
 function shouldDefer(actor) {
   if (hot.has(actor.uuid)) return false;
@@ -36,6 +38,7 @@ function materialize(actor, prepare) {
   if (!armed.has(actor.uuid)) return;
   armed.delete(actor.uuid);
   hot.add(actor.uuid);
+  if (hot.size <= TRACED) log(`prepared ${actor.name} on demand`, new Error().stack);
   for (const doc of [actor, ...(actor.items ?? [])]) {
     const descriptor = Object.getOwnPropertyDescriptor(doc, "system");
     if (descriptor?.get) plain(doc, descriptor.get.raw);
@@ -60,24 +63,21 @@ function arm(doc, actor, prepare) {
   });
 }
 
-/** Wraps the Actor class's `_safePrepareData`. Runs at `init` on a tablet, before documents load. */
+/** MIXED on the Actor class's `_safePrepareData`. Runs at `init` on a tablet, before documents load. */
 export function registerDeferral() {
   if (!game.settings.get(MODULE_ID, "deferHiddenActors")) return;
-  let proto = CONFIG.Actor.documentClass.prototype;
-  while (proto && !Object.hasOwn(proto, "_safePrepareData")) proto = Object.getPrototypeOf(proto);
-  if (!proto) {
+  if (typeof CONFIG.Actor.documentClass.prototype._safePrepareData !== "function") {
     error("deferred preparation: no _safePrepareData on the Actor class; disabled");
     return;
   }
-  const original = proto._safePrepareData;
-  proto._safePrepareData = function (...args) {
-    if (this.documentName !== "Actor" || !shouldDefer(this)) return original.apply(this, args);
+  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype._safePrepareData", function (wrapped, ...args) {
+    if (this.documentName !== "Actor" || !shouldDefer(this)) return wrapped(...args);
     skipped++;
     armed.add(this.uuid);
-    const prepare = () => original.apply(this, args);
+    const prepare = () => wrapped(...args);
     arm(this, this, prepare);
     for (const item of this.items ?? []) arm(item, this, prepare);
-  };
+  }, "MIXED");
   registerTokenSenses();
   registerCombatantResource();
   registerEffectPeek();
@@ -87,33 +87,24 @@ export function registerDeferral() {
 /**
  * Tokens of deferred actors skip PF1's senses sync. § 39
  *
- * PF1 builds a token's sight and detection modes from its actor's senses in the token's
- * `prepareBaseData` (`_syncSenses`, which pf1-lighting also patches). Reading `actor.system` there
- * prepared every deferred NPC standing on any scene: 91 of 133 s at login on a world with 268
- * unlinked tokens. A tablet draws no canvas, so those modes are never read. The wrap is on
- * `prepareBaseData`, with an own-property no-op shadowing `_syncSenses` for that one call, so it
- * holds whichever module patched the prototype's `_syncSenses` and in whatever order.
+ * PF1 builds a token's sight and detection modes from its actor's senses (`_syncSenses`, run from the
+ * token's `prepareDerivedData` and from actor updates). Reading `actor.system` there prepared every
+ * deferred NPC standing on any scene: 91 of 133 s at login on a world with 268 unlinked tokens. A
+ * tablet draws no canvas, so those modes are never read. MIXED, so it holds with pf1-lighting's own
+ * wrap of the same method.
  */
 function registerTokenSenses() {
-  const proto = CONFIG.Token?.documentClass?.prototype;
-  if (typeof proto?.prepareBaseData !== "function" || typeof proto._syncSenses !== "function") return;
-  const original = proto.prepareBaseData;
-  const skip = () => {};
-  proto.prepareBaseData = function (...args) {
+  if (typeof CONFIG.Token?.documentClass?.prototype?._syncSenses !== "function") return;
+  libWrapper.register(MODULE_ID, "CONFIG.Token.documentClass.prototype._syncSenses", function (wrapped, ...args) {
     let actor = null;
     try {
       actor = this.actor;
     } catch {
       // A broken actor reference is PF1's to report; run it unchanged.
     }
-    if (!actor || !shouldDefer(actor)) return original.apply(this, args);
-    this._syncSenses = skip;
-    try {
-      return original.apply(this, args);
-    } finally {
-      delete this._syncSenses;
-    }
-  };
+    if (actor && shouldDefer(actor)) return;
+    return wrapped(...args);
+  }, "MIXED");
 }
 
 /**
@@ -125,19 +116,17 @@ function registerTokenSenses() {
  * Limited, so null is what the player would see anyway.
  */
 function registerCombatantResource() {
-  const proto = CONFIG.Combatant?.documentClass?.prototype;
-  if (typeof proto?.updateResource !== "function") return;
-  const original = proto.updateResource;
-  proto.updateResource = function (...args) {
+  if (typeof CONFIG.Combatant?.documentClass?.prototype?.updateResource !== "function") return;
+  libWrapper.register(MODULE_ID, "CONFIG.Combatant.documentClass.prototype.updateResource", function (wrapped, ...args) {
     let actor = null;
     try {
       actor = this.actor;
     } catch {
       // As for tokens: leave a broken reference to the original.
     }
-    if (!actor || !shouldDefer(actor)) return original.apply(this, args);
+    if (!actor || !shouldDefer(actor)) return wrapped(...args);
     return (this.resource = null);
-  };
+  }, "MIXED");
 }
 
 /**
@@ -151,23 +140,15 @@ function registerCombatantResource() {
  * this getter an armed `system` answers with the unprepared values instead.
  */
 function registerEffectPeek() {
-  let owner = CONFIG.Actor.documentClass.prototype;
-  while (owner && !Object.getOwnPropertyDescriptor(owner, "temporaryEffects")?.get) owner = Object.getPrototypeOf(owner);
-  if (!owner) return;
-  const descriptor = Object.getOwnPropertyDescriptor(owner, "temporaryEffects");
-  const original = descriptor.get;
-  Object.defineProperty(owner, "temporaryEffects", {
-    ...descriptor,
-    get() {
-      if (!armed.has(this.uuid)) return original.call(this);
-      peeking++;
-      try {
-        return original.call(this);
-      } finally {
-        peeking--;
-      }
-    },
-  });
+  libWrapper.register(MODULE_ID, "CONFIG.Actor.documentClass.prototype.temporaryEffects", function (wrapped) {
+    if (!armed.has(this.uuid)) return wrapped();
+    peeking++;
+    try {
+      return wrapped();
+    } finally {
+      peeking--;
+    }
+  }, "WRAPPER");
 }
 
 /** For checks and benchmarks: how many actors are waiting, prepared on demand, and skips so far. */

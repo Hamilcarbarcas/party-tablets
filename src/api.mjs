@@ -16,7 +16,7 @@ export const api = {
   /** The scene this tablet treats as its own (§ 3.4). Tablet clients only. */
   tabletScene,
   /** Opens an actor's sheet as a tab and shows it. Tablet clients only. */
-  openActor: (actor) => (isTablet() ? openActor(actor) : actor.sheet.render(true)),
+  openActor: (actor) => (isTablet() ? openActor(actor) : actor.sheet.render({ force: true })),
   /** Shows an actor's sheet ("actor:<uuid>"), or opens a panel: "party", "targets", "chat", "combat", "actors", "browse". Tablet clients only. */
   showView: (view) => (isTablet() ? activate(view) : undefined),
   /** The view on screen, or null off a tablet. */
