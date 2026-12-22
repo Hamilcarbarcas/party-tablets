@@ -82,6 +82,8 @@
 
 ### Fixed (on tablets)
 
+- A blinded character's Targets list shows what its blindsense, tremorsense or other special senses
+  find, instead of nothing.
 - Switching sheet tabs is quicker: no window re-measuring on each tap, and no busy spinner for a tab
   switch.
 - The close button on a character tab works (core's `button > *` rule passed every tap to the tab).

@@ -43,16 +43,20 @@ async function targetFacts({ userId, sceneId, tokenId } = {}) {
   return { sceneId, tokenId, facts, ms: Math.round(performance.now() - started) };
 }
 
-/** Whether `from` sees `target`: its own vision source through its detection modes, else line of sight. */
+/**
+ * Whether `from` sees `target`: its own vision source through its detection modes, else line of sight.
+ * As in core's own test, blindness stops basic sight and light perception only, so a blinded creature
+ * still lists what its tremorsense or blindsense finds.
+ */
 function canSee(from, target) {
   const source = from.vision;
   const tolerance = Math.min(target.w, target.h) / 4;
   if (source?.active) {
-    if (source.isBlinded) return false;
     const config = canvas.visibility._createVisibilityTestConfig(target.center, { tolerance, object: target });
     const modes = CONFIG.Canvas.detectionModes;
-    // Basic sight and light perception are among the token's modes, as in core.
-    return from.document.detectionModes.some((mode) => modes[mode.id]?.testVisibility(source, mode, config) === true);
+    const sight = (id) => (id === "basicSight") || (id === "lightPerception");
+    return from.document.detectionModes.some((mode) => !(source.isBlinded && sight(mode.id))
+      && modes[mode.id]?.testVisibility(source, mode, config) === true);
   }
   // No vision source on this client: walls only, to the center and the corners pulled in a little.
   const backend = CONFIG.Canvas.polygonBackends.sight;
