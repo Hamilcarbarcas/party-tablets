@@ -1,0 +1,162 @@
+{
+  "PARTY_TABLETS": {
+    "Settings": {
+      "TabletMode": {
+        "Name": "Tablet mode (this device)",
+        "Hint": "Runs this browser without the game canvas and replaces the interface with a touch shell: a tab bar and one pane for sheets, chat, combat and the compendium browser. Applies only to this device and address."
+      },
+      "DeferHidden": {
+        "Name": "Skip hidden NPCs (this device)",
+        "Hint": "On a tablet, actors you cannot see and no player owns are only prepared when something actually reads them, which shortens login and the pause after the GM changes an NPC. Turn off if anything about NPCs looks wrong on this tablet."
+      },
+      "BarPosition": {
+        "Name": "Tab bar position",
+        "Hint": "Where the tablet's tab bar sits.",
+        "Bottom": "Bottom",
+        "Top": "Top"
+      },
+      "LargeDisplay": {
+        "Name": "Display size (this device)",
+        "Hint": "Bigger text and controls throughout above Small, with the screen held in landscape while fullscreen. For players who need a larger display.",
+        "Off": "Small",
+        "Large": "Medium",
+        "Larger": "Large",
+        "Largest": "Larger",
+        "Huge": "Largest"
+      },
+      "Fullscreen": {
+        "Name": "Fullscreen (this device)",
+        "Hint": "The first tap after loading hides the browser's address bar and the system bars, giving the sheet more room. Always on with Large display."
+      }
+    },
+    "Prompt": {
+      "Title": "Use the tablet interface?",
+      "Body": "This device looks like a tablet. Party Tablets can run it without the map, with your character sheet, chat and combat tracker in a touch-friendly layout. You can switch back from the menu at any time."
+    },
+    "Bar": {
+      "Party": "Party",
+      "Chat": "Chat",
+      "Combat": "Combat",
+      "Browse": "Compendium Browser",
+      "Actors": "Characters",
+      "Menu": "Menu",
+      "Close": "Close",
+      "Calendar": "Calendar",
+      "Targets": "Targets"
+    },
+    "Status": {
+      "Offline": "Offline: tap to reload",
+      "Housekeeping": "No GM",
+      "HousekeepingHint": "No GM is online: sheets, chat and the compendium browser work; targeting and anything on the map need a GM.",
+      "Paused": "Paused"
+    },
+    "Pane": {
+      "Opening": "Opening…",
+      "PartyEmpty": "The party bar is not available.",
+      "NoCharacter": "No character open. Pick one from Characters on the bar."
+    },
+    "List": {
+      "yours": "Yours",
+      "companions": "Companions",
+      "party": "Party",
+      "other": "Other",
+      "ViewOnly": "View only",
+      "Hide": "Hide from the tab bar",
+      "Show": "Show on the tab bar",
+      "Empty": "No characters to show."
+    },
+    "Menu": {
+      "Title": "Tablet",
+      "Save": "Save",
+      "Reload": "Reload",
+      "Leave": "Leave tablet mode",
+      "LeaveConfirm": "Switch this device back to the normal interface with the map? It reloads.",
+      "LargeDisplay": "Display size",
+      "Fullscreen": "Fullscreen",
+      "LogOut": "Log out"
+    },
+    "Pick": {
+      "View": "View details",
+      "Add": "Add to {target}",
+      "Cancel": "Cancel",
+      "Back": "Back",
+      "Added": "{item} added to {target}.",
+      "NotTaken": "{target} did not take it from there. Drag it in on a computer, or add it from the sheet.",
+      "OriginGone": "The window this browser was opened from is closed."
+    },
+    "Targets": {
+      "Title": "What {name} sees",
+      "TitleNone": "Targets",
+      "Clear": "Clear",
+      "Refresh": "Refresh",
+      "Looking": "Looking…",
+      "None": "Nothing in sight.",
+      "Unknown": "Unknown creature",
+      "Distance": "{distance} ft",
+      "MeleeCover": "melee: {cover}",
+      "Cover": {
+        "none": "no cover",
+        "partial": "Partial cover",
+        "cover": "Cover",
+        "improved": "Improved cover",
+        "total": "Total cover"
+      },
+      "Concealment": {
+        "normal": "Concealment",
+        "total": "Total concealment"
+      },
+      "Error": {
+        "noToken": "{name} has no token on this scene.",
+        "noHandler": "No GM or display is online to see for you.",
+        "scene": "The GM or display is on another scene. Try again in a moment.",
+        "token": "Your token could not be found on the GM's or display's screen.",
+        "failed": "No answer from the GM or display. Tap Refresh to try again."
+      },
+      "Search": "Search names",
+      "NoMatch": "Nothing matches.",
+      "Group": {
+        "hostile": "Hostile",
+        "neutral": "Neutral",
+        "unknown": "Unknown",
+        "friendly": "Friendly"
+      },
+      "AtTable": "At the table"
+    },
+    "TablePick": {
+      "Banner": "{user} ({actor}): choose targets",
+      "Hint": "Click tokens to target or untarget them, then Done.",
+      "Done": "Done",
+      "Cancel": "Cancel",
+      "Waiting": "Choosing targets on {handler}'s screen. Taps here still work.",
+      "Busy": "{user} is already choosing targets at the table. Try again in a moment."
+    },
+    "AreaPlace": {
+      "Banner": "{user} ({label}): place the area",
+      "Hint": "Place it as usual; Escape or Cancel stops it.",
+      "Waiting": "Placing {item} on {handler}'s screen.",
+      "Cancelled": "{item}: placement cancelled.",
+      "Busy": "{user} is already placing or targeting at the table. Try again in a moment.",
+      "Pending": "Finish targeting at the table first.",
+      "Unclaimed": "{item}'s area could not be placed at the table.",
+      "Failed": "{item}: no answer from the GM or display; nothing was cast."
+    },
+    "TablePoint": {
+      "For": "pick a spot for {label}",
+      "Spot": "pick a spot",
+      "Hint": "Click to place; right-click or Cancel stops it.",
+      "Failed": "{item}: no answer from the GM or display."
+    },
+    "TableTask": {
+      "Banner": "{user}: {label}",
+      "Hint": "Cancel stops it.",
+      "Waiting": "On {handler}'s screen: {label}."
+    },
+    "ActorPick": {
+      "Title": "Which character?",
+      "ShowHidden": "Show hidden",
+      "Hide": "Hide from this list",
+      "Unhide": "Show in this list",
+      "AllHidden": "Every character is hidden from this list. Tick Show hidden."
+    }
+  }
+}

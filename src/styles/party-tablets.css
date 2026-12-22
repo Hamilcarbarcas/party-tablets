@@ -1,0 +1,1162 @@
+/* Party Tablets. Every rule is scoped under body.pt-tablet: module styles are unlayered and would
+   otherwise restyle the same elements on every client. */
+
+body.pt-tablet {
+  --pt-bar-h: 56px;
+  /* Room for the waiting banner while targets are picked at the table (§ 7.3). */
+  --pt-picking-h: 0px;
+  --pt-pane-top: var(--pt-picking-h);
+  --pt-pane-h: calc(100dvh - var(--pt-bar-h) - var(--pt-picking-h));
+  --pt-browse-strip: 52px;
+  --pt-accent: var(--color-warm-2, #ee9b3a);
+  --pt-bar-bg: var(--color-cool-5, #1c1f24);
+  --pt-bar-fg: var(--color-light-2, #e8e6e3);
+  --pt-panel-bg: rgba(11, 10, 19, 0.9);
+  --pt-window-bg: rgb(11, 10, 19); /* the dark theme's window color (--color-cool-5-90), opaque */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+/* Side panels (§ 29, § 30): half the screen's short side (--pt-chat-w, set by shell.mjs), wider at the
+   larger display sizes so their text fits as it grows. */
+body.pt-tablet {
+  --pt-side-scale: 1;
+  --pt-side-w: min(100vw, calc(var(--pt-chat-w, 400px) * var(--pt-side-scale)));
+}
+body.pt-tablet[data-pt-large="large"] { --pt-side-scale: 1.15; }
+body.pt-tablet[data-pt-large="larger"] { --pt-side-scale: 1.3; }
+body.pt-tablet[data-pt-large="largest"] { --pt-side-scale: 1.45; }
+body.pt-tablet[data-pt-large="huge"] { --pt-side-scale: 1.6; }
+body.pt-tablet.pt-bar-top {
+  --pt-pane-top: calc(var(--pt-bar-h) + var(--pt-picking-h));
+}
+body.pt-tablet.pt-picking {
+  --pt-picking-h: 72px;
+}
+/* Keyboard up: the pane fills the space above it and the bar steps aside. § 23 */
+body.pt-tablet.pt-keyboard {
+  --pt-pane-top: 0px;
+  --pt-pane-h: var(--pt-vvh, 100dvh);
+}
+body.pt-tablet.pt-keyboard #pt-bar {
+  display: none !important;
+}
+
+/* --- Foundry chrome a tablet does not use ------------------------------------------------------- */
+
+body.pt-tablet #ui-left,
+body.pt-tablet #ui-bottom,
+body.pt-tablet #ui-right-column-1,
+body.pt-tablet #hud,
+body.pt-tablet #pause,
+body.pt-tablet #camera-views,
+body.pt-tablet > canvas {
+  display: none !important;
+}
+body.pt-tablet #interface {
+  pointer-events: none;
+}
+
+/* --- Sidebar: only as the Chat and Combat panel (§ 29) ------------------------------------------- */
+
+/* Pinned to the right edge over the pane and its windows (above hosted windows at 20-21, below the
+   overlay backdrop at 90), half the screen's short side wide (--pt-chat-w, set by shell.mjs). */
+body.pt-tablet #ui-right {
+  position: fixed;
+  left: auto;
+  right: 0;
+  top: var(--pt-pane-top);
+  width: var(--pt-side-w);
+  height: var(--pt-pane-h);
+  z-index: 60;
+  pointer-events: none;
+}
+body.pt-tablet:not(.pt-sidebar-open) #ui-right {
+  display: none !important;
+}
+body.pt-tablet #sidebar {
+  /* Core sizes chat messages and the chat form from this variable. */
+  --sidebar-width: var(--pt-side-w);
+  pointer-events: auto;
+  flex: 1;
+  width: 100% !important;
+  max-width: none;
+  height: 100%;
+  border-left: 2px solid var(--pt-accent);
+  box-shadow: -8px 0 20px rgba(0, 0, 0, 0.55);
+}
+/* Every side panel has the theme's window background (90% opaque), as the combat tab and the token
+   bar and tracker windows already do; core's chat tab has none of its own (elsewhere it sits over the
+   canvas), so the sheet showed through it. Not the browser layer (solid, full screen). .pt-shell.pt-side
+   outranks the general .pt-shell .pt-view background further down. */
+body.pt-tablet #sidebar #chat,
+body.pt-tablet .pt-shell.pt-side .pt-view {
+  background: var(--pt-panel-bg);
+}
+body.pt-tablet #sidebar > nav.tabs {
+  display: none !important;
+}
+body.pt-tablet #sidebar #sidebar-content {
+  width: 100%;
+  /* Core pulls the content 12px left to tuck it under its tab strip, which is hidden here. */
+  margin-left: 0;
+}
+
+/* --- Notifications clear of the bar ------------------------------------------------------------- */
+
+body.pt-tablet #notifications {
+  z-index: 200;
+  top: calc(var(--pt-pane-top) + 8px);
+  bottom: auto;
+}
+
+/* --- Shell -------------------------------------------------------------------------------------- */
+
+/* Layers, each directly on body: pane 15, hosted windows and sidebar 20, backdrop 90, bar 95,
+   Foundry's own windows 100 and up, busy layer 10000. */
+body.pt-tablet #pt-pane {
+  position: fixed;
+  left: 0;
+  top: var(--pt-pane-top);
+  width: 100vw;
+  height: var(--pt-pane-h);
+  pointer-events: none;
+  z-index: 15;
+}
+body.pt-tablet .pt-shell .pt-view {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: var(--color-cool-4, #2a2d33);
+  color: var(--pt-bar-fg);
+  padding: 12px;
+}
+body.pt-tablet .pt-shell .pt-view.active {
+  display: block;
+}
+body.pt-tablet .pt-shell .pt-view[data-view="browse"] {
+  bottom: auto;
+  height: var(--pt-browse-strip);
+  display: none;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px;
+  white-space: nowrap;
+}
+body.pt-tablet .pt-shell .pt-view[data-view="browse"].active {
+  display: flex;
+}
+body.pt-tablet .pt-empty {
+  opacity: 0.7;
+  text-align: center;
+  margin-top: 2em;
+}
+/* --- Panels (§ 30): side panels over everything in the pane, the browser layer between ---------- */
+
+body.pt-tablet .pt-side {
+  display: none;
+  position: fixed;
+  top: var(--pt-pane-top);
+  width: var(--pt-side-w);
+  height: var(--pt-pane-h);
+  z-index: 60;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.55);
+}
+body.pt-tablet #pt-left {
+  left: 0;
+  border-right: 2px solid var(--pt-accent);
+}
+body.pt-tablet #pt-right {
+  right: 0;
+  border-left: 2px solid var(--pt-accent);
+}
+body.pt-tablet[data-pt-left] #pt-left,
+body.pt-tablet[data-pt-right="actors"] #pt-right {
+  display: block;
+}
+/* The party panel is the token bar and tracker windows; its own element is only the "no bar" note. */
+body.pt-tablet.pt-has-party[data-pt-left="party"] #pt-left {
+  display: none;
+}
+body.pt-tablet #pt-browse {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: var(--pt-pane-top);
+  width: 100vw;
+  height: var(--pt-pane-h);
+  z-index: 40;
+  background: var(--color-cool-4, #2a2d33);
+}
+body.pt-tablet.pt-browse-open #pt-browse {
+  display: block;
+}
+
+body.pt-tablet #pt-placeholder {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-size: 1.3em;
+  color: var(--pt-bar-fg);
+  background: var(--color-cool-4, #2a2d33);
+  pointer-events: auto;
+}
+body.pt-tablet #pt-placeholder.active {
+  display: flex;
+}
+
+/* --- Bar ---------------------------------------------------------------------------------------- */
+
+body.pt-tablet #pt-bar {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  height: var(--pt-bar-h);
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  background: var(--pt-bar-bg);
+  color: var(--pt-bar-fg);
+  border-top: 1px solid var(--color-cool-3, #444);
+  pointer-events: auto;
+  z-index: 95;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+body.pt-tablet.pt-bar-top #pt-bar {
+  top: 0;
+  bottom: auto;
+  border-top: none;
+  border-bottom: 1px solid var(--color-cool-3, #444);
+}
+/* Left panels | character tabs, Browse, calendar, status (centered) | right panels, menu. */
+body.pt-tablet #pt-bar .pt-bar-middle {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body.pt-tablet #pt-bar .pt-bar-left {
+  padding-right: 4px;
+  border-right: 1px solid var(--color-cool-3, #444);
+}
+body.pt-tablet #pt-bar .pt-bar-right {
+  padding-left: 4px;
+  border-left: 1px solid var(--color-cool-3, #444);
+}
+body.pt-tablet #pt-bar .pt-actor-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+body.pt-tablet #pt-bar .pt-fixed-tabs,
+body.pt-tablet #pt-bar .pt-status {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+body.pt-tablet #pt-bar button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  min-width: 48px;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--pt-bar-fg);
+  cursor: pointer;
+}
+body.pt-tablet #pt-bar button.active {
+  background: color-mix(in srgb, var(--pt-accent) 30%, transparent);
+  box-shadow: inset 0 -3px 0 var(--pt-accent);
+}
+body.pt-tablet.pt-bar-top #pt-bar button.active {
+  box-shadow: inset 0 3px 0 var(--pt-accent);
+}
+body.pt-tablet #pt-bar .pt-fixed-tab {
+  justify-content: center;
+  font-size: 1.35em;
+}
+body.pt-tablet #pt-bar .pt-actor-tab {
+  max-width: 190px;
+  flex: 0 0 auto;
+}
+body.pt-tablet #pt-bar .pt-actor-tab img {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+}
+body.pt-tablet #pt-bar .pt-actor-tab .pt-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.05em;
+}
+/* Only the active actor tab carries its name and close button; the others are portraits (name on hover). */
+body.pt-tablet #pt-bar .pt-actor-tab:not(.active) .pt-tab-name,
+body.pt-tablet #pt-bar .pt-actor-tab:not(.active) .pt-tab-close {
+  display: none;
+}
+body.pt-tablet #pt-bar .pt-actor-tab:not(.active) {
+  padding: 0 5px;
+}
+body.pt-tablet #pt-bar .pt-status-item span:not(.pt-badge) {
+  display: none;
+}
+body.pt-tablet #pt-bar .pt-actor-tab.pt-minimized {
+  opacity: 0.6;
+}
+body.pt-tablet #pt-bar .pt-actor-tab.pt-turn img {
+  box-shadow: 0 0 0 3px var(--pt-accent);
+}
+body.pt-tablet #pt-bar .pt-tab-close {
+  /* Core's `button > * { pointer-events: none }` would hand every tap on it to the tab. */
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  border-radius: 50%;
+  opacity: 0.75;
+}
+body.pt-tablet #pt-bar .pt-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--pt-accent);
+  color: #000;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 18px;
+  text-align: center;
+}
+body.pt-tablet #pt-bar .pt-status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 0.95em;
+  opacity: 0.85;
+}
+body.pt-tablet #pt-bar .pt-offline {
+  color: #ff8a80;
+  opacity: 1;
+}
+
+/* --- Target list (§ 7.2, § 27.1) ---------------------------------------------------------------- */
+
+body.pt-tablet .pt-shell .pt-targets-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+body.pt-tablet .pt-shell .pt-targets-title {
+  flex: 1;
+  font-size: 1.2em;
+  font-weight: bold;
+}
+body.pt-tablet .pt-shell .pt-targets-action,
+body.pt-tablet .pt-shell .pt-target {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  background: var(--color-cool-5, #1c1f24);
+  color: var(--pt-bar-fg);
+  cursor: pointer;
+}
+body.pt-tablet .pt-shell .pt-targets-action {
+  min-height: 48px;
+  padding: 0 14px;
+}
+body.pt-tablet .pt-shell .pt-targets-action[disabled] {
+  opacity: 0.4;
+}
+body.pt-tablet .pt-shell .pt-target-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+body.pt-tablet .pt-shell .pt-target {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 14px 6px 6px;
+  border-left: 6px solid var(--pt-disposition, #888);
+}
+body.pt-tablet .pt-shell .pt-friendly { --pt-disposition: #43a047; }
+body.pt-tablet .pt-shell .pt-neutral { --pt-disposition: #f9a825; }
+body.pt-tablet .pt-shell .pt-hostile { --pt-disposition: #e53935; }
+body.pt-tablet .pt-shell .pt-unknown { --pt-disposition: #9e9e9e; }
+
+/* Search and disposition filters: above the list in portrait, a column beside it in landscape. */
+body.pt-tablet .pt-shell .pt-targets-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body.pt-tablet .pt-shell .pt-targets-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body.pt-tablet .pt-shell .pt-targets-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-cool-3, #555);
+  border-radius: 8px;
+  background: var(--color-cool-5, #1c1f24);
+  color: var(--pt-bar-fg);
+  font-size: 1.05em;
+}
+body.pt-tablet .pt-shell .pt-targets-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body.pt-tablet .pt-shell .pt-targets-chip {
+  all: unset;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border-radius: 22px;
+  border: 2px solid var(--pt-disposition);
+  background: color-mix(in srgb, var(--pt-disposition) 25%, transparent);
+  color: var(--pt-bar-fg);
+  cursor: pointer;
+}
+body.pt-tablet .pt-shell .pt-targets-chip[hidden] {
+  display: none;
+}
+body.pt-tablet .pt-shell .pt-targets-chip.pt-off {
+  background: transparent;
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+body.pt-tablet .pt-shell .pt-targets-group h3 {
+  margin: 4px 0 6px;
+  border-bottom: 2px solid var(--pt-disposition);
+  color: var(--pt-bar-fg);
+}
+body.pt-tablet .pt-shell .pt-targets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+body.pt-tablet .pt-shell .pt-target.pt-targeted {
+  background: color-mix(in srgb, var(--pt-accent) 30%, var(--color-cool-5, #1c1f24));
+  outline: 2px solid var(--pt-accent);
+}
+body.pt-tablet .pt-shell .pt-target img {
+  width: 52px;
+  height: 52px;
+  border: none;
+  object-fit: contain;
+}
+body.pt-tablet .pt-shell .pt-target-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+body.pt-tablet .pt-shell .pt-target-name {
+  font-size: 1.1em;
+}
+body.pt-tablet .pt-shell .pt-target-facts {
+  font-size: 0.9em;
+  opacity: 0.75;
+}
+body.pt-tablet .pt-shell .pt-target-distance {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+body.pt-tablet .pt-shell .pt-target-mark {
+  width: 1.4em;
+  text-align: center;
+  opacity: 0.35;
+}
+body.pt-tablet .pt-shell .pt-target.pt-targeted .pt-target-mark {
+  color: var(--pt-accent);
+  opacity: 1;
+}
+
+/* --- Actor list --------------------------------------------------------------------------------- */
+
+body.pt-tablet .pt-shell .pt-group h3 {
+  margin: 12px 0 6px;
+  border-bottom: 1px solid var(--color-cool-3, #555);
+  color: var(--pt-bar-fg);
+}
+body.pt-tablet .pt-shell .pt-row-wrap {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+body.pt-tablet .pt-shell .pt-row,
+body.pt-tablet .pt-shell .pt-row-hide,
+body.pt-tablet .pt-shell .pt-browse-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--color-cool-5, #1c1f24);
+  color: var(--pt-bar-fg);
+  cursor: pointer;
+}
+body.pt-tablet .pt-shell .pt-row {
+  flex: 1;
+}
+body.pt-tablet .pt-shell .pt-row img {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+}
+body.pt-tablet .pt-shell .pt-row-name {
+  flex: 1;
+  font-size: 1.1em;
+}
+body.pt-tablet .pt-shell .pt-row-note {
+  opacity: 0.6;
+  font-size: 0.9em;
+}
+body.pt-tablet .pt-shell .pt-row-hide {
+  justify-content: center;
+  width: 52px;
+}
+body.pt-tablet .pt-shell .pt-row-hide.hidden-tab {
+  opacity: 0.5;
+}
+body.pt-tablet .pt-shell .pt-browse-btn {
+  min-height: 0;
+  flex: 0 0 auto;
+}
+body.pt-tablet .pt-shell .pt-browse-btn.active {
+  box-shadow: inset 0 -3px 0 var(--pt-accent);
+}
+
+/* --- Hosted windows (§ 4.2) --------------------------------------------------------------------- */
+
+body.pt-tablet .pt-hosted {
+  display: none !important;
+}
+body.pt-tablet .pt-hosted.pt-shown {
+  display: flex !important;
+  position: fixed !important;
+  left: 0 !important;
+  top: var(--pt-pane-top) !important;
+  width: 100vw !important;
+  height: var(--pt-pane-h) !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  z-index: 20 !important;
+}
+body.pt-tablet .pt-hosted > .window-header,
+body.pt-tablet .pt-hosted .window-resizable-handle,
+body.pt-tablet .pt-hosted.application > header.window-header {
+  display: none !important;
+}
+body.pt-tablet .pt-hosted.pt-shown.pt-slot-browse {
+  top: calc(var(--pt-pane-top) + var(--pt-browse-strip)) !important;
+  height: calc(var(--pt-pane-h) - var(--pt-browse-strip)) !important;
+}
+/* Party panel (§ 26, § 30): on the left, the width of the side panels, over the sheet and the browser.
+   With the action tracker open, it is a band across the top (as tall as its rows, at most half the
+   panel) and the cards take the rest. */
+body.pt-tablet .pt-hosted.pt-shown.pt-slot-party-cards,
+body.pt-tablet .pt-hosted.pt-shown.pt-slot-party-tracker {
+  width: var(--pt-side-w) !important;
+  overflow: auto;
+  z-index: 61 !important;
+}
+body.pt-tablet .pt-hosted.pt-shown.pt-slot-party-tracker {
+  height: auto !important;
+  max-height: calc(var(--pt-pane-h) / 2) !important;
+  z-index: 62 !important;
+}
+body.pt-tablet.pt-has-tracker .pt-hosted.pt-shown.pt-slot-party-cards {
+  top: calc(var(--pt-pane-top) + var(--pt-tracker-h, 0px)) !important;
+  height: calc(var(--pt-pane-h) - var(--pt-tracker-h, 0px)) !important;
+}
+/* The browser: full pane under its strip, above the sheet, below the side panels. */
+body.pt-tablet .pt-hosted.pt-shown.pt-slot-browse {
+  z-index: 41 !important;
+}
+
+/* --- Overlays (§ 4.4) --------------------------------------------------------------------------- */
+
+body.pt-tablet .pt-overlay.pt-elsewhere {
+  display: none !important;
+}
+/* Spellbook, favored spells and prepare windows (§ 37): the whole pane, header kept for its close
+   button, solid instead of the theme's 90% window background (no blur needed with nothing behind). */
+body.pt-tablet .pt-overlay.pt-overlay-full:not(.pt-elsewhere) {
+  position: fixed !important;
+  left: 0 !important;
+  top: var(--pt-pane-top) !important;
+  width: 100vw !important;
+  height: var(--pt-pane-h) !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  background: var(--pt-window-bg) !important;
+  backdrop-filter: none !important;
+}
+body.pt-tablet .pt-overlay.pt-overlay-full .window-resizable-handle {
+  display: none !important;
+}
+body.pt-tablet #pt-backdrop {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: var(--pt-pane-top);
+  width: 100vw;
+  height: var(--pt-pane-h);
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  z-index: 90;
+}
+body.pt-tablet #pt-backdrop.active {
+  display: block;
+}
+
+/* --- Busy guard (§ 4.6) ------------------------------------------------------------------------- */
+
+body.pt-tablet #pt-busy {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: auto;
+  background: transparent;
+}
+body.pt-tablet #pt-busy.active {
+  display: block;
+}
+body.pt-tablet #pt-busy .pt-spinner {
+  position: fixed;
+  right: 14px;
+  top: calc(var(--pt-pane-top) + 14px);
+  width: 34px;
+  height: 34px;
+  border: 4px solid color-mix(in srgb, var(--pt-accent) 30%, transparent);
+  border-top-color: var(--pt-accent);
+  border-radius: 50%;
+  /* Fades in after a short delay so quick taps never flash it; both animations run on the compositor. */
+  animation: pt-fade-in 120ms linear 180ms both, pt-spin 0.8s linear infinite;
+  will-change: transform, opacity;
+}
+body.pt-tablet.pt-pressing #pt-busy:not(.active) {
+  display: block;
+  pointer-events: none;
+}
+@keyframes pt-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- Picking from a browser (§ 19) ---------------------------------------------------------------- */
+
+body.pt-tablet #pt-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--pt-bar-h) + 12px);
+  background: rgba(0, 0, 0, 0.45);
+}
+body.pt-tablet.pt-bar-top #pt-pick {
+  padding-bottom: 12px;
+}
+body.pt-tablet #pt-pick .pt-pick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--pt-bar-bg);
+  color: var(--pt-bar-fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+body.pt-tablet #pt-pick .pt-pick-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.2em;
+  margin-bottom: 4px;
+}
+body.pt-tablet #pt-pick .pt-pick-head img {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 6px;
+}
+body.pt-tablet #pt-pick button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--color-cool-4, #2a2d33);
+  font-size: 1.1em;
+  cursor: pointer;
+}
+body.pt-tablet #pt-pick button[data-pick="add"] {
+  background: color-mix(in srgb, var(--pt-accent) 45%, var(--color-cool-4, #2a2d33));
+}
+body.pt-tablet .pt-shell .pt-browse-btn.pt-browse-back {
+  background: color-mix(in srgb, var(--pt-accent) 35%, var(--color-cool-5, #1c1f24));
+}
+
+/* --- Large display (§ 20) ------------------------------------------------------------------------ */
+
+body.pt-tablet.pt-large {
+  --pt-bar-h: 68px;
+}
+/* The small sizes grow (10-16: labels, row text, section headers), and 17-20 get a floor a step above
+   the row text, so the sheet's tabs (--font-size-20, a condensed face) don't read smaller than the rows.
+   Core defines these on body (rem). Larger sizes (titles, values) stay as they are. */
+body.pt-tablet[data-pt-large="large"] {
+  --font-size-10: 15px; --font-size-11: 15px; --font-size-12: 16px; --font-size-13: 16px;
+  --font-size-14: 17px; --font-size-15: 17px; --font-size-16: 18px;
+  --font-size-17: 20px; --font-size-18: 20px; --font-size-19: 20px; --font-size-20: 20px;
+}
+body.pt-tablet[data-pt-large="larger"] {
+  --font-size-10: 17px; --font-size-11: 17px; --font-size-12: 18px; --font-size-13: 18px;
+  --font-size-14: 19px; --font-size-15: 19px; --font-size-16: 20px;
+  --font-size-17: 22px; --font-size-18: 22px; --font-size-19: 22px; --font-size-20: 22px;
+}
+body.pt-tablet[data-pt-large="largest"] {
+  --font-size-10: 19px; --font-size-11: 19px; --font-size-12: 20px; --font-size-13: 20px;
+  --font-size-14: 21px; --font-size-15: 21px; --font-size-16: 22px;
+  --font-size-17: 24px; --font-size-18: 24px; --font-size-19: 24px; --font-size-20: 24px;
+}
+/* Spell list columns PF1 sizes in px (School 96, Components 80): just wide enough for "Transmutation"
+   and "V S M DF" at each level. min-width, so astora's action-row fit can still widen them further;
+   headers and rows alike, so the lists stay lined up. */
+body.pt-tablet[data-pt-large="larger"] .item-detail.spell-components { min-width: 89px; }
+body.pt-tablet[data-pt-large="larger"] .item-detail.spell-school { min-width: 110px; }
+body.pt-tablet[data-pt-large="largest"] .item-detail.spell-components { min-width: 93px; }
+body.pt-tablet[data-pt-large="largest"] .item-detail.spell-school { min-width: 116px; }
+body.pt-tablet[data-pt-large="huge"] .item-detail.spell-components { min-width: 98px; }
+body.pt-tablet[data-pt-large="huge"] .item-detail.spell-school { min-width: 122px; }
+body.pt-tablet[data-pt-large="huge"] {
+  --font-size-10: 21px; --font-size-11: 21px; --font-size-12: 22px; --font-size-13: 22px;
+  --font-size-14: 23px; --font-size-15: 23px; --font-size-16: 24px;
+  --font-size-17: 26px; --font-size-18: 26px; --font-size-19: 26px; --font-size-20: 26px;
+}
+body.pt-tablet.pt-large #pt-bar .pt-fixed-tab {
+  font-size: 1.6em;
+  min-width: 60px;
+}
+body.pt-tablet.pt-large #pt-bar .pt-actor-tab img {
+  width: 50px;
+  height: 50px;
+}
+body.pt-tablet.pt-large #pt-bar .pt-actor-tab .pt-tab-name {
+  font-size: 1.15em;
+}
+
+/* --- Token bar on a tablet (§ 21) ----------------------------------------------------------------- */
+/* astora's bar is laid out for a desktop corner: 50px portraits, a 3-row button grid. On a tablet the
+   same markup becomes a button row and a grid of cards. Scoped under body.pt-tablet, so it outranks
+   astora's #astora-token-bar rules here and leaves the desktop bar alone. */
+
+/* astora sets --astora-tokenbar-size inline from its own setting, so the card size has its own variable. */
+body.pt-tablet #astora-token-bar {
+  --pt-tb-size: 140px;
+  flex-direction: column;
+}
+body.pt-tablet #astora-token-bar .window-content {
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px;
+  overflow-y: auto;
+}
+body.pt-tablet #astora-token-bar .astora-tb-buttons {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+body.pt-tablet #astora-token-bar .astora-tb-group {
+  grid-auto-flow: column;
+  grid-template-rows: 52px;
+  grid-auto-columns: 52px;
+  gap: 6px;
+  padding: 4px;
+}
+body.pt-tablet #astora-token-bar .astora-tb-btn {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  font-size: 1.5rem;
+}
+body.pt-tablet #astora-token-bar .astora-tb-list,
+body.pt-tablet #astora-token-bar.collapsed .astora-tb-list,
+body.pt-tablet #astora-token-bar.vertical .astora-tb-list {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding-top: 0;
+}
+body.pt-tablet #astora-token-bar .astora-tb-entry,
+body.pt-tablet #astora-token-bar.vertical .astora-tb-list > .astora-tb-entry:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  width: calc(var(--pt-tb-size) + 16px);
+  height: auto;
+  margin: 0;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+}
+body.pt-tablet #astora-token-bar .astora-tb-portrait {
+  position: relative;
+  inset: auto;
+  order: 1;
+  width: var(--pt-tb-size);
+  height: var(--pt-tb-size);
+  border-radius: 8px;
+}
+/* The name lives only in the entry's tooltip attribute. */
+body.pt-tablet #astora-token-bar .astora-tb-entry::after {
+  content: attr(data-tooltip);
+  order: 2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  color: var(--pt-bar-fg);
+}
+body.pt-tablet #astora-token-bar .astora-tb-stats {
+  position: static;
+  order: 3;
+  transform: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  min-height: 1.2em;
+  font-size: 1rem;
+}
+body.pt-tablet #astora-token-bar .astora-tb-resource { height: 9px; }
+body.pt-tablet #astora-token-bar .astora-tb-resource[data-resource="2"] { bottom: 9px; }
+body.pt-tablet #astora-token-bar .astora-tb-movement-icon,
+body.pt-tablet #astora-token-bar .astora-tb-panning-icon {
+  top: 4px;
+  font-size: 1.1rem;
+}
+body.pt-tablet #astora-token-bar .astora-tb-movement-icon { left: 6px; }
+body.pt-tablet #astora-token-bar .astora-tb-panning-icon { right: 6px; }
+/* The party pane's "not available" note only when there is no bar. */
+body.pt-tablet.pt-has-party #pt-left .pt-view[data-view="party"] .pt-empty {
+  display: none;
+}
+
+/* --- Targeting at the table (§ 7.3) ----------------------------------------------------------------- */
+
+/* On the handler's screen (a client with a canvas, so not under body.pt-tablet). */
+#pt-table-pick {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border: 3px solid var(--pt-pick-color, #ee9b3a);
+  border-radius: 10px;
+  background: rgba(20, 20, 26, 0.92);
+  color: #f0ece6;
+  font-size: 1.15rem;
+  pointer-events: auto;
+}
+#pt-table-pick > i {
+  color: var(--pt-pick-color, #ee9b3a);
+  font-size: 1.6rem;
+}
+#pt-table-pick .pt-table-pick-text {
+  display: flex;
+  flex-direction: column;
+}
+#pt-table-pick .pt-table-pick-text span {
+  opacity: 0.75;
+  font-size: 0.9em;
+}
+#pt-table-pick button {
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+/* On the tablet, over every view while it waits. */
+body.pt-tablet #pt-picking {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  top: calc(var(--pt-pane-top) - var(--pt-picking-h) + 6px);
+  box-sizing: border-box;
+  height: calc(var(--pt-picking-h) - 10px);
+  z-index: 96;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--pt-accent);
+  border-radius: 10px;
+  background: var(--color-cool-5, #1c1f24);
+  color: var(--pt-bar-fg);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+body.pt-tablet #pt-picking > i {
+  color: var(--pt-accent);
+  font-size: 1.4em;
+}
+body.pt-tablet #pt-picking .pt-picking-text {
+  flex: 1;
+}
+body.pt-tablet #pt-picking button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--color-cool-4, #2a2d33);
+  cursor: pointer;
+}
+
+/* --- Action tracker on a tablet (§ 26, § 29): touch-size slots ------------------------------------ */
+
+/* The anchor toggle places a free-floating window; hosted in the party pane it has no effect. */
+body.pt-tablet #astora-action-tracker .astora-at-toolbar {
+  display: none;
+}
+body.pt-tablet #astora-action-tracker .astora-at-head {
+  gap: 10px;
+  min-height: 52px;
+}
+body.pt-tablet #astora-action-tracker .astora-at-portrait {
+  width: 48px;
+  height: 48px;
+}
+body.pt-tablet #astora-action-tracker .astora-at-name {
+  font-size: 1.25rem;
+}
+body.pt-tablet #astora-action-tracker .astora-at-aoo {
+  font-size: 1.05rem;
+}
+body.pt-tablet #astora-action-tracker .astora-at-slots {
+  gap: 8px;
+}
+body.pt-tablet #astora-action-tracker .astora-at-slot {
+  min-height: 56px;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.15rem;
+}
+
+/* --- Menu (§ 12) ------------------------------------------------------------------------------------ */
+
+body.pt-tablet .pt-menu-dialog .form-footer {
+  flex-wrap: wrap;
+}
+body.pt-tablet .pt-menu-dialog .form-footer button {
+  flex: 1 1 40%;
+  white-space: nowrap;
+}
+body.pt-tablet .pt-menu-dialog .form-footer button[data-action="leave"] {
+  flex-basis: 100%;
+}
+
+/* --- Hover cards on touch (§ 6.1) ------------------------------------------------------------------ */
+
+/* Little Helper shows its spell, buff and condition cards on :hover alone, and a tap leaves the row
+   hovered on a touch screen, so the card stayed over the sheet. Long-press already opens the item, so
+   on a tablet there is no gesture left for them: not shown. */
+body.pt-tablet .lil-tooltip {
+  display: none !important;
+}
+
+/* --- Astora area cards on a tablet (§ 33) --------------------------------------------------------- */
+
+/* Reposition runs placement on the clicking client's canvas; a tablet has none. */
+body.pt-tablet .astora-area-reposition {
+  display: none !important;
+}
+
+/* --- Which character, for apply-to-selected (§ 36.1) -------------------------------------------------- */
+
+body.pt-tablet #pt-actor-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+body.pt-tablet #pt-actor-pick .pt-ap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--pt-bar-bg);
+  color: var(--pt-bar-fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+body.pt-tablet #pt-actor-pick .pt-ap-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1.2em;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-head span {
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 1.05em;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-show input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-row.is-hidden .pt-ap-choose {
+  opacity: 0.55;
+}
+body.pt-tablet #pt-actor-pick button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--color-cool-4, #2a2d33);
+  font-size: 1.1em;
+  cursor: pointer;
+}
+body.pt-tablet #pt-actor-pick button > * {
+  pointer-events: none;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-choose img {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 6px;
+  object-fit: cover;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-more {
+  justify-content: center;
+  width: 52px;
+  padding: 0;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-menu {
+  grid-column: 1 / -1;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-menu[hidden] {
+  display: none;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-menu button {
+  width: 100%;
+  background: color-mix(in srgb, var(--pt-accent) 30%, var(--color-cool-4, #2a2d33));
+}
+body.pt-tablet #pt-actor-pick .pt-ap-empty {
+  margin: 8px 0;
+  opacity: 0.8;
+}
+body.pt-tablet #pt-actor-pick .pt-ap-cancel {
+  justify-content: center;
+}
